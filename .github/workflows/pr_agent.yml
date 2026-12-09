@@ -54,7 +54,7 @@ jobs:
       - name: PR Agent
         # Pinned to the v0.48.0 commit: @main is mutable, and this job holds a
         # token with write access plus the API key.
-        uses: the-pr-agent/pr-agent@981344be2755e303df501e18e3f60b848a188a80
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Same env names as the local `git-review pragent` wrapper, so one
