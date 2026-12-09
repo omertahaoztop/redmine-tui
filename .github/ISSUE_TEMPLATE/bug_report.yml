@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible bug in redmine-tui
+title: "[bug]: "
+labels:
+  - bug
+body:
+  - type: input
+    id: version
+    attributes:
+      label: redmine-tui version
+      placeholder: e.g. v0.2.0 or commit SHA
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Keybindings, view, or Redmine API response that triggers the issue
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true

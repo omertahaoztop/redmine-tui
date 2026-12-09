@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a focused improvement or new capability
+title: "[feat]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or friction
+      description: What workflow in Redmine feels slow or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
