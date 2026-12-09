@@ -1,9 +1,10 @@
 name: Dependabot Auto-Merge
 
 on:
-  pull_request_target:
-    branches:
-      - main
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
 
 permissions:
   contents: write
@@ -11,20 +12,54 @@ permissions:
 
 jobs:
   automerge:
-    if: github.actor == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Enable auto-merge for minor and patch updates
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+      - name: Merge minor or patch Dependabot PR
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          PR_JSON=$(gh api "repos/${REPO}/pulls?state=open&head=${REPO%%/*}:${HEAD_BRANCH}&base=main" --jq '.[0]')
+          if [ -z "$PR_JSON" ] || [ "$PR_JSON" = "null" ]; then
+            echo "No matching open PR for ${HEAD_BRANCH}"
+            exit 0
+          fi
+
+          PR_NUM=$(jq -r '.number' <<<"$PR_JSON")
+          PR_USER=$(jq -r '.user.login' <<<"$PR_JSON")
+          PR_HEAD_REPO=$(jq -r '.head.repo.full_name' <<<"$PR_JSON")
+          PR_DRAFT=$(jq -r '.draft' <<<"$PR_JSON")
+          PR_TITLE=$(jq -r '.title' <<<"$PR_JSON")
+
+          if [ "$PR_USER" != "dependabot[bot]" ] || [ "$PR_HEAD_REPO" != "$REPO" ] || [ "$PR_DRAFT" = "true" ]; then
+            echo "Skipping PR #${PR_NUM}: user=${PR_USER} repo=${PR_HEAD_REPO} draft=${PR_DRAFT}"
+            exit 0
+          fi
+
+          SAFE=$(python3 - "$PR_TITLE" <<'PY'
+          import re, sys
+          title = sys.argv[1]
+          if re.search(r'\b(go|cargo|web|gradle|actions)-minor-patch\b', title):
+              print("yes")
+              sys.exit(0)
+          m = re.search(r'from v?(\d+)\.(\d+)(?:\.(\d+))?\s+to v?(\d+)\.(\d+)(?:\.(\d+))?', title)
+          if m:
+              maj1, min1, _, maj2, min2, _ = m.groups()
+              if maj1 == maj2 and (int(maj1) > 0 or min1 == min2):
+                  print("yes")
+                  sys.exit(0)
+          print("no")
+          PY
+          )
+
+          if [ "$SAFE" != "yes" ]; then
+            echo "Skipping major or unverified PR #${PR_NUM}: ${PR_TITLE}"
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUM" --repo "$REPO" --squash --delete-branch
