@@ -16,16 +16,23 @@
       redmine-tui-src,
     }:
     let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      supportedSystems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+      forAllSystems =
+        f: nixpkgs.lib.genAttrs supportedSystems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      packages.${system}.default = pkgs.buildGoModule {
-        pname = "redmine-tui";
-        version = "git";
+      packages = forAllSystems (pkgs: {
+        default = pkgs.buildGoModule {
+          pname = "redmine-tui";
+          version = redmine-tui-src.shortRev or "main";
 
-        src = redmine-tui-src;
-        vendorHash = "sha256-mhr9KLhy6uGUGGBl7raM/in/cZLONLtrPY8IoJFkbXo=";
-      };
+          src = redmine-tui-src;
+          vendorHash = "sha256-mhr9KLhy6uGUGGBl7raM/in/cZLONLtrPY8IoJFkbXo=";
+        };
+      });
     };
 }
