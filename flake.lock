@@ -1,0 +1,45 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "redmine-tui-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796852617,
+        "narHash": "sha256-yilzk8u4AOd6/ExzGDB16xZqbn91ylmB8SMh9jPBbB8=",
+        "owner": "omertahaoztop",
+        "repo": "redmine-tui",
+        "rev": "e343bf0a01b6ba3012ddcd8da03b8f11b1e2660a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "omertahaoztop",
+        "ref": "main",
+        "repo": "redmine-tui",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "redmine-tui-src": "redmine-tui-src"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
