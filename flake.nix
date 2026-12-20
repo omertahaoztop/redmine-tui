@@ -46,42 +46,84 @@
           cfg = config.programs.redmine-tui;
           yamlFormat = pkgs.formats.yaml { };
           basePkg = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-          wrappedPkg = pkgs.symlinkJoin {
-            name = "redmine-tui";
-            paths = [ basePkg ];
-            buildInputs = [ pkgs.makeWrapper ];
-            postBuild = ''
-              wrapProgram $out/bin/redmine-tui \
-                --run '
-                  if [ -r ${lib.escapeShellArg cfg.apiKeyFile} ]; then 
-                    export REDMINE_API_KEY="$(tr -d "\r\n" < ${lib.escapeShellArg cfg.apiKeyFile})"; 
-                  fi
-                '
-            '';
-          };
+
+          wrappedPkg =
+            let
+              secrets = {
+                REDMINE_API_KEY = cfg.redmine.apiKeyFile;
+                VIKUNJA_TOKEN = cfg.vikunja.tokenFile;
+                VIKUNJA_PASSWORD = cfg.vikunja.passwordFile;
+              };
+
+              activeSecrets = lib.filterAttrs (_: file: file != null) secrets;
+
+              wrapperRunFlags = lib.concatStringsSep " " (
+                lib.mapAttrsToList (envVar: file: ''
+                  --run ${lib.escapeShellArg ''
+                    if [ -r ${lib.escapeShellArg file} ]; then 
+                      export ${envVar}="$(tr -d "\r\n" < ${lib.escapeShellArg file})"; 
+                    fi
+                  ''}
+                '') activeSecrets
+              );
+            in
+            if activeSecrets == { } then
+              basePkg
+            else
+              pkgs.symlinkJoin {
+                name = "redmine-tui-wrapped";
+                paths = [ basePkg ];
+                buildInputs = [ pkgs.makeWrapper ];
+                postBuild = ''
+                  wrapProgram $out/bin/redmine-tui ${wrapperRunFlags}
+                '';
+              };
         in
         {
           options.programs.redmine-tui = {
             enable = lib.mkEnableOption "Whether to enable redmine-tui";
-            config = lib.mkOption {
+
+            # Generates .redmine-tui.yaml
+            settings = lib.mkOption {
               type = yamlFormat.type;
               default = { };
               description = "Config file, written to $HOME/.redmine-tui.yaml";
             };
-            apiKeyFile = lib.mkOption {
+
+            # For sops integration
+            redmine.apiKeyFile = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
               description = "Path to file containing redmine API key. Supports sops-nix";
             };
+
+            vikunja.tokenFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Path to file containing vikunja token. Supports sops-nix";
+            };
+            vikunja.passwordFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Path to file containing vikunja password. Supports sops-nix";
+            };
           };
-          config = lib.mkIf cfg.enable {
-            home.packages = [
-              (if cfg.apiKeyFile != null then wrappedPkg else basePkg)
-            ];
-            home.file.".redmine-tui.yaml".source = lib.mkIf (cfg.config != { }) (
-              yamlFormat.generate "redmine-tui.yaml" cfg.config
-            );
-          };
+          config =
+            let
+              hasAnySecretFile = lib.any (x: x != null) [
+                cfg.redmine.apiKeyFile
+                cfg.vikunja.tokenFile
+                cfg.vikunja.passwordFile
+              ];
+            in
+            lib.mkIf cfg.enable {
+              home.packages = [
+                (if hasAnySecretFile then wrappedPkg else basePkg)
+              ];
+              home.file.".redmine-tui.yaml".source = lib.mkIf (cfg.settings != { }) (
+                yamlFormat.generate "redmine-tui.yaml" cfg.settings
+              );
+            };
         };
     };
 }
