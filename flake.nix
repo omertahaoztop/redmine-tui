@@ -34,5 +34,33 @@
           vendorHash = "sha256-mhr9KLhy6uGUGGBl7raM/in/cZLONLtrPY8IoJFkbXo=";
         };
       });
+
+      homeManagerModule =
+        {
+          config,
+          lib,
+          pkgs,
+          ...
+        }:
+        let
+          cfg = config.programs.redmine-tui;
+          yamlFormat = pkgs.formats.yaml { };
+        in
+        {
+          options.programs.redmine-tui = {
+            enable = lib.mkEnableOption "Whether to enable redmine-tui";
+            config = lib.mkOption {
+              type = yamlFormat.type;
+              default = { };
+              description = "Config file, written to $HOME/.redmine-tui.yaml";
+            };
+          };
+          config = lib.mkIf cfg.enable {
+            home.packages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+            home.file.".redmine-tui.yaml".source = lib.mkIf (cfg.config != { }) (
+              yamlFormat.generate "redmine-tui.yaml" cfg.config
+            );
+          };
+        };
     };
 }
