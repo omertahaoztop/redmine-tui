@@ -209,6 +209,25 @@ Configure `home.nix`
 }
 ```
 
+Alternatively, you can configure `sops` with in `configuration.nix`. Just ensure your user has access to the decrypted secret
+
+```nix
+# configuration.nix
+{
+  sops = {
+    secrets.redmine_tui_api_key = { 
+      owner = config.users.users."your-user".name;
+      mode = "0400";
+    };
+  };
+}
+
+# home.nix
+{ osConfig, ... }: {
+  programs.redmine-tui.redmine.apiKeyFile = osConfig.sops.secrets.redmine_tui_api_key.path;
+}
+```
+
 You can also configure with `$HOME/.redmine-tui.yaml` and `/etc/default/redmine-tui.yaml`. However this will make your setup impure.
 
 #### How `sops-nix` integration works
