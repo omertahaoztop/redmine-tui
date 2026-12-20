@@ -45,6 +45,20 @@
         let
           cfg = config.programs.redmine-tui;
           yamlFormat = pkgs.formats.yaml { };
+          basePkg = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          wrappedPkg = pkgs.symlinkJoin {
+            name = "redmine-tui";
+            paths = [ basePkg ];
+            buildInputs = [ pkgs.makeWrapper ];
+            postBuild = ''
+              wrapProgram $out/bin/redmine-tui \
+                --run '
+                  if [ -r ${lib.escapeShellArg cfg.apiKeyFile} ]; then 
+                    export REDMINE_API_KEY="$(tr -d "\r\n" < ${lib.escapeShellArg cfg.apiKeyFile})"; 
+                  fi
+                '
+            '';
+          };
         in
         {
           options.programs.redmine-tui = {
@@ -54,9 +68,16 @@
               default = { };
               description = "Config file, written to $HOME/.redmine-tui.yaml";
             };
+            apiKeyFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Path to file containing redmine API key. Supports sops-nix";
+            };
           };
           config = lib.mkIf cfg.enable {
-            home.packages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+            home.packages = [
+              (if cfg.apiKeyFile != null then wrappedPkg else basePkg)
+            ];
             home.file.".redmine-tui.yaml".source = lib.mkIf (cfg.config != { }) (
               yamlFormat.generate "redmine-tui.yaml" cfg.config
             );
