@@ -164,6 +164,7 @@ nix-shell -p sops --run "sops secrets/secrets.yaml"
 # secrets/secrets.yaml
 # You can change the names as you wish here. Just make sure to use the same in home.nix
 redmine_tui_api_key: "your_redmine_api_key"
+redmine_tui_host: "redmine.example.com"
 redmine_tui_vikunja_token: "tk_xxxxxxxx"
 redmine_tui_vikunja_password: "your_password"
 ```
@@ -176,7 +177,6 @@ Configure `home.nix`
     enable = true;
     config = {
       # yaml configuration. Same as .redmine-tui.yaml, except written in nix
-      host = "redmine.example.com";
       language = "en";
       mouse = false;
 
@@ -189,6 +189,7 @@ Configure `home.nix`
     # Pass the secrets here. It can be a plain text path, or a sops.secrets path
     # The sops.secrets path should be the same as the one you defined in secrets/secrets.yaml
     redmine.apiKeyFile = config.sops.secrets.redmine_tui_api_key.path;
+    redmine.hostFile = config.sops.secrets.redmine_tui_host.path;
     vikunja.tokenFile = config.sops.secrets.redmine_tui_vikunja_token.path;
     vikunja.passwordFile = config.sops.secrets.redmine_tui_vikunja_password.path;
   };
@@ -203,6 +204,7 @@ Configure `home.nix`
 
     # Add the secrets here. If not present, they will not be decrypted at runtime
     secrets.redmine_tui_api_key = { };
+    secrets.redmine_tui_host = { };
     secrets.redmine_tui_vikunja_token = { };
     secrets.redmine_tui_vikunja_password = { };
   };
@@ -240,6 +242,10 @@ The secrets are decrypted by `sops` and made available at `$XDG_RUNTIME_DIR/secr
 
 if [ -r /path/to/redmine/apiKeyFile ]; then
   export REDMINE_API_KEY="$(tr -d "\r\n" < /path/to/redmine/apiKeyFile)";
+fi
+
+if [ -r /path/to/redmine/hostFile ]; then
+  export REDMINE_API_KEY="$(tr -d "\r\n" < /path/to/redmine/hostFile)";
 fi
 
 exec -a "$0" "/nix/store/ydzkvgs9zgawlyq2jyzgn7plznr5skzc-redmine-tui/bin/.redmine-tui-wrapped"  "$@"
