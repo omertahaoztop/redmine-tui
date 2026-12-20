@@ -51,6 +51,7 @@
           wrappedPkg =
             let
               secrets = {
+                REDMINE_HOST = cfg.redmine.hostFile;
                 REDMINE_API_KEY = cfg.redmine.apiKeyFile;
                 VIKUNJA_TOKEN = cfg.vikunja.tokenFile;
                 VIKUNJA_PASSWORD = cfg.vikunja.passwordFile;
@@ -92,6 +93,12 @@
             };
 
             # For sops integration
+            redmine.hostFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Path to file containing redmine host. Supports sops-nix";
+            };
+
             redmine.apiKeyFile = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
@@ -112,6 +119,7 @@
           config =
             let
               hasAnySecretFile = lib.any (x: x != null) [
+                cfg.redmine.hostFile
                 cfg.redmine.apiKeyFile
                 cfg.vikunja.tokenFile
                 cfg.vikunja.passwordFile
