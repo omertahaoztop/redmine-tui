@@ -32,6 +32,7 @@
 
           src = redmine-tui-src;
           vendorHash = "sha256-mhr9KLhy6uGUGGBl7raM/in/cZLONLtrPY8IoJFkbXo=";
+          meta.license = pkgs.lib.licenses.gpl3Only;
         };
       });
 
