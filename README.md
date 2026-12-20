@@ -99,7 +99,7 @@ Configuration is loaded (in order) from:
 1. `$HOME/.redmine-tui.yaml`
 2. `/etc/default/redmine-tui.yaml`
 
-The working directory is deliberately not searched: a config file dropped next to the binary (a cloned repo, a shared temp dir) could point `host` or `vikunja.base_url` at a host you did not choose while your credentials come from the environment. Set `REDMINE_TUI_CONFIG` to an explicit path to load a config from anywhere else. If you are using nix, refer to [Configuring with Nix][#configuring-with-nix].
+The working directory is deliberately not searched: a config file dropped next to the binary (a cloned repo, a shared temp dir) could point `host` or `vikunja.base_url` at a host you did not choose while your credentials come from the environment. Set `REDMINE_TUI_CONFIG` to an explicit path to load a config from anywhere else. If you are using nix, refer to [Configuring with Nix](#configuring-with-nix).
 
 Environment variables override file values. Copy the sample to get started:
 
@@ -234,7 +234,7 @@ You can also configure with `$HOME/.redmine-tui.yaml` and `/etc/default/redmine-
 
 #### How `sops-nix` integration works
 
-The secrets are decrypted by `sops` and made available at `$XDG_RUNTIME_DIR/secrets.d/` (or `/run/secrets/` if you're configure `sops` system wide on NixOS) as files. These are only accessible by the specific user you provide access to. The secret is then passed as an environment variable to `redmine-tui`
+The secrets are decrypted by `sops` and made available at `$XDG_RUNTIME_DIR/secrets.d/` (or `/run/secrets/` if you've configure `sops` system wide on NixOS) as files. These are only accessible by the specific user you provide access to. The secret is then passed as an environment variable to `redmine-tui`
 
 ```bash
 ❯ cat $(which redmine-tui)
