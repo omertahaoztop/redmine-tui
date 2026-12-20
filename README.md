@@ -77,7 +77,7 @@ We provide home manager modules for nix. Add the following to your `flake.nix` a
         # Option 1: include it via extraSpecialArgs
         extraSpecialArgs = { inherit inputs; };
         # Option 2: include it as home-manager."user".sharedModules 
-        # if you have couple home manager with NixOS configuratoin
+        # if you have coupled home manager with NixOS configuration
       };
     };
 }
