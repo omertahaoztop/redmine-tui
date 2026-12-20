@@ -65,7 +65,7 @@
                     if [ -r ${lib.escapeShellArg file} ]; then 
                       export ${envVar}="$(tr -d "\r\n" < ${lib.escapeShellArg file})"; 
                     fi
-                  ''}
+                  ''} \
                 '') activeSecrets
               );
             in
