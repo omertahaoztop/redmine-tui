@@ -157,6 +157,4 @@ Make sure credentials are available in the cron environment or via `.redmine-tui
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE). Copyright (C) 2026 Ömer Taha Öztop.
-
-Contributions by BarbUk remain under the MIT license; see [NOTICE](NOTICE).
+GPL-3.0-only — see [LICENSE](LICENSE). Copyright (C) 2026 Ömer Taha Öztop, BarbUk.
