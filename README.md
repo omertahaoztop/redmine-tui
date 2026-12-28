@@ -55,6 +55,43 @@ yay -S redmine-tui
 yay -S redmine-tui-bin
 ```
 
+### Nix
+
+#### Flake based installation (recommended)
+
+We provide home manager modules for nix. Add the following to your `flake.nix` and `home.nix`
+
+```nix
+# flake.nix
+{
+  inputs.redmine-tui = {
+    url = "github:omertahaoztop/redmine-tui";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs = 
+    { nixpkgs, ... }@inputs: {
+      homeConfigurations."user" = home-manager.lib.homeManagerConfiguration {
+        inherit pkgs;
+        modules = [ ./home.nix ];
+        # Option 1: include it via extraSpecialArgs
+        extraSpecialArgs = { inherit inputs; };
+        # Option 2: include it as home-manager."user".sharedModules 
+        # if you have coupled home manager with NixOS configuration
+      };
+    };
+}
+
+# home.nix
+{
+  imports = [
+    inputs.redmine-tui.homeManagerModule
+  ];
+
+  programs.redmine-tui.enable = true;
+}
+```
+
 ## Configuration
 
 Configuration is loaded (in order) from:
@@ -62,7 +99,7 @@ Configuration is loaded (in order) from:
 1. `$HOME/.redmine-tui.yaml`
 2. `/etc/default/redmine-tui.yaml`
 
-The working directory is deliberately not searched: a config file dropped next to the binary (a cloned repo, a shared temp dir) could point `host` or `vikunja.base_url` at a host you did not choose while your credentials come from the environment. Set `REDMINE_TUI_CONFIG` to an explicit path to load a config from anywhere else.
+The working directory is deliberately not searched: a config file dropped next to the binary (a cloned repo, a shared temp dir) could point `host` or `vikunja.base_url` at a host you did not choose while your credentials come from the environment. Set `REDMINE_TUI_CONFIG` to an explicit path to load a config from anywhere else. If you are using nix, refer to [Configuring with Nix](#configuring-with-nix).
 
 Environment variables override file values. Copy the sample to get started:
 
@@ -114,6 +151,117 @@ export VIKUNJA_DONE_BUCKET_ID="39"
 
 - **Project ID** — Open the project in Vikunja; it's the number in the URL (`.../projects/5/...`).
 - **View / Bucket IDs** — Open the kanban view, then check the API call `GET /api/v1/projects/{id}/views/{viewId}/tasks` in your browser's network tab. If `view_id` is omitted, the app auto-detects the first kanban view.
+
+### Configuring with Nix
+
+The home manager module provides a few options. It is recommended to use `sops-nix` to manage your secrets (eg. redmine api key, vikunja token etc.)
+
+First, write your api key to your secrets file. Here we will use `secrets/secrets.yaml` as example
+
+```bash
+nix-shell -p sops --run "sops secrets/secrets.yaml"
+
+# secrets/secrets.yaml
+# You can change the names as you wish here. Just make sure to use the same in home.nix
+redmine_tui_api_key: "your_redmine_api_key"
+redmine_tui_host: "redmine.example.com"
+redmine_tui_vikunja_token: "tk_xxxxxxxx"
+redmine_tui_vikunja_password: "your_password"
+```
+
+Configure `home.nix`
+
+```nix
+{
+  programs.redmine-tui = {
+    enable = true;
+    config = {
+      # yaml configuration. Same as .redmine-tui.yaml, except written in nix
+      language = "en";
+      mouse = false;
+
+      vikunja = {
+        base_url = "https://vikunja.example.com";
+        # Other vikunja settings go here
+      };
+    };
+
+    # Pass the secrets here. It can be a plain text path, or a sops.secrets path
+    # The sops.secrets path should be the same as the one you defined in secrets/secrets.yaml
+    redmine.apiKeyFile = config.sops.secrets.redmine_tui_api_key.path;
+    redmine.hostFile = config.sops.secrets.redmine_tui_host.path;
+    vikunja.tokenFile = config.sops.secrets.redmine_tui_vikunja_token.path;
+    vikunja.passwordFile = config.sops.secrets.redmine_tui_vikunja_password.path;
+  };
+
+  # Configure sops
+  sops = {
+    # Your sops setup goes here. This is just an example
+    defaultSopsFile = ./secrets/secrets.yaml;
+    defaultSopsFormat = "yaml";
+
+    age.keyFile = "/path/to/age/key.txt";
+
+    # Add the secrets here. If not present, they will not be decrypted at runtime
+    secrets.redmine_tui_api_key = { };
+    secrets.redmine_tui_host = { };
+    secrets.redmine_tui_vikunja_token = { };
+    secrets.redmine_tui_vikunja_password = { };
+  };
+}
+```
+
+Alternatively, you can configure `sops` with in `configuration.nix`. Just ensure your user has access to the decrypted secret
+
+```nix
+# configuration.nix
+{
+  sops = {
+    secrets.redmine_tui_api_key = { 
+      owner = config.users.users."your-user".name;
+      mode = "0400";
+    };
+  };
+}
+
+# home.nix
+{ osConfig, ... }: {
+  programs.redmine-tui.redmine.apiKeyFile = osConfig.sops.secrets.redmine_tui_api_key.path;
+}
+```
+
+You can also configure with `$HOME/.redmine-tui.yaml` and `/etc/default/redmine-tui.yaml`. However this will make your setup impure.
+
+#### How `sops-nix` integration works
+
+The secrets are decrypted by `sops` and made available at `$XDG_RUNTIME_DIR/secrets.d/` (or `/run/secrets/` if you've configure `sops` system wide on NixOS) as files. These are only accessible by the specific user you provide access to. The secret is then passed as an environment variable to `redmine-tui`
+
+```bash
+❯ cat $(which redmine-tui)
+#! /nix/store/0pyz2yqh3dicxn8sgiqgbvp052rxm42h-bash-5.3p20/bin/bash -e
+
+if [ -r /path/to/redmine/apiKeyFile ]; then
+  export REDMINE_API_KEY="$(tr -d "\r\n" < /path/to/redmine/apiKeyFile)";
+fi
+
+if [ -r /path/to/redmine/hostFile ]; then
+  export REDMINE_API_KEY="$(tr -d "\r\n" < /path/to/redmine/hostFile)";
+fi
+
+exec -a "$0" "/nix/store/ydzkvgs9zgawlyq2jyzgn7plznr5skzc-redmine-tui/bin/.redmine-tui-wrapped"  "$@"
+```
+
+The secret is **never stored in `/nix/store`**.
+
+Only the secret files defined in `home.nix` are injected as environment variables when wrapped, so if you define vikunja token in `.redmine-tui.yaml` and `redmine.apiKeyFile` in `home.nix`, they will both work simultaneously.
+
+It is recommended to use sops for all your secrets management here as they are safer in `$XDG_RUNTIME_DIR` as compared to `$HOME`
+
+```bash
+# sops will decrypt the keys and store them as user:user with mode 0400
+❯ ls -l /run/user/1000/secrets.d/10
+-r-------- 1 user user 40 Dec 20 18:23 redmine_tui_api_key
+```
 
 ## Key Bindings
 
